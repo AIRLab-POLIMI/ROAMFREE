@@ -1,4 +1,4 @@
-CMAKE_MINIMUM_REQUIRED(VERSION 2.6)
+CMAKE_MINIMUM_REQUIRED(VERSION 2.6...4.2)
 
 ADD_SUBDIRECTORY(stuff)
 ADD_SUBDIRECTORY(core)
@@ -9,7 +9,7 @@ ENDIF(G2O_BUILD_APPS)
 
 ADD_SUBDIRECTORY(math_groups)
 
-# Pre-canned types 
+# Pre-canned types
 # [RF] - we don't need this
 #ADD_SUBDIRECTORY(types)
 
