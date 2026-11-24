@@ -148,7 +148,7 @@ class FactorGraphFilter {
     virtual bool addSensor(const std::string &name, MeasTypes type,
         bool isMaster, bool isSequential) = 0;
 
-    /*
+    /**
      *  \brief set the transofrmation from robot to sensor frame
      *
      * @param sensor the name of the sensor
@@ -260,6 +260,23 @@ class FactorGraphFilter {
         bool isFixed, double spacing) = 0;
     virtual ParameterWrapper_Ptr addLinearlyInterpolatedParameter(
         const std::string &name, double x0, bool isFixed, double spacing) = 0;
+
+
+    /**
+     *  \brief add a discrete-time parameter
+     *  This adds a parameter to be used by some sensor error function.
+     *
+     *  Its value is only defined at times where an initial estimate is defined, and trying to
+     *  access it at another time will crash the program.
+     *
+     *  @param type the type of parameter
+     *  @param name the name of this parameter. It is it unique reference. It *has* to be <sensor-name>_<param-name> as specified in the sensor error function.
+     *  @param x0 initial guess at every time where the parameter is defined (tstamp -> value)
+     *  @param isFixed specifies if the parameter is fixed to its initial guess or if it has to be estimatd.
+     */
+    virtual ParameterWrapper_Ptr addDiscreteTimeParameter(
+        ParameterTypes type, const std::string &name, const std::map<double, Eigen::VectorXd> &x0,
+	bool isFixed) = 0;
 
     /**
      *

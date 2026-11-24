@@ -39,6 +39,7 @@
 #include "ConstantParameter.h"
 #include "LimitedBandwithEuclideanParameter.h"
 #include "LinearlyInterpolatedEuclideanParameter.h"
+#include "DiscreteTimeParameter.h"
 #include "ParameterBlender.h"
 #include "PoseVertexMetadata.h"
 #include "MeasurementEdgeMetadata.h"
@@ -460,6 +461,18 @@ ParameterWrapper_Ptr FactorGraphFilter_Impl::addLinearlyInterpolatedParameter(
       spacing);
 }
 
+ParameterWrapper_Ptr FactorGraphFilter_Impl::addDiscreteTimeParameter(
+    ParameterTypes type, const std::string &name, const std::map<double, Eigen::VectorXd> &x0,
+    bool isFixed) {
+
+  _params[name] = boost::shared_ptr<ParameterVerticesManager>(
+      new DiscreteTimeParameter(_optimizer, type, name, x0));
+
+  _params[name]->setFixed(isFixed);
+
+  return ParameterWrapper_Ptr(new ParameterWrapper_Impl(_params[name].get()));
+}
+
 ParameterWrapper_Ptr FactorGraphFilter_Impl::addParameterBlender(
     ParameterTypes type, const std::string &name,
     ParameterWrapperVector_Ptr toblend) {
@@ -592,6 +605,7 @@ MeasurementEdgeWrapper_Ptr FactorGraphFilter_Impl::addPriorOnTimeVaryingParamete
 
   LinearlyInterpolatedEuclideanParameter *li_par;
   LimitedBandwithEuclideanParameter *lbw_par;
+  DiscreteTimeParameter *dt_par;
 
   g2o::OptimizableGraph::Vertex *v;
 
@@ -602,6 +616,9 @@ MeasurementEdgeWrapper_Ptr FactorGraphFilter_Impl::addPriorOnTimeVaryingParamete
   } else if ((lbw_par =
       dynamic_cast<LimitedBandwithEuclideanParameter *>(parameter)) != NULL) {
     v = lbw_par->getVertexNearestTo(t)->getg2oOptGraphPointer();
+  } else if ((dt_par =
+      dynamic_cast<DiscreteTimeParameter *>(parameter)) != NULL) {
+    v = dt_par->getVertexNearestTo(t)->getg2oOptGraphPointer();
   } else {
     cerr << "[FactorGraphFilter] Error: parameter " << name
         << " is not time varying. " << endl;

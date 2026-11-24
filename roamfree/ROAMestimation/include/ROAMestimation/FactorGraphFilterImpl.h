@@ -125,6 +125,10 @@ class FactorGraphFilter_Impl: public FactorGraphFilter {
     ParameterWrapper_Ptr addLinearlyInterpolatedParameter(
         const std::string &name, double x0, bool isFixed, double spacing);
 
+    ParameterWrapper_Ptr addDiscreteTimeParameter(const ParameterTypes type,
+	const std::string &name, const std::map<double, Eigen::VectorXd> &x0,
+	bool isFixed);
+
     ParameterWrapper_Ptr addParameterBlender(ParameterTypes type,
         const std::string &name, ParameterWrapperVector_Ptr toblend);
 
