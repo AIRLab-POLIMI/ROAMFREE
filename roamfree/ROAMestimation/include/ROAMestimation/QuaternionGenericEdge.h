@@ -51,6 +51,7 @@ Contributors:
 
 #include "AugmentedStateJacobianCalculator.h"
 #include "AugmentedStateCalculator.h"
+#include "GimbaledAugmentedStateCalculator.h"
 
 namespace ROAMestimation {
 
@@ -67,6 +68,9 @@ class QuaternionGenericEdge : public ROAMestimation::GenericEdge<MT::_ERROR_SIZE
   protected:
     // function object containing implementations
     MT _F;
+
+    // flag to indicate a gimbaled sensor
+    bool _isGimbaled;
 
     // machinery for jacobian computation
     Eigen::MatrixXd *_JErrx[AUGSTATE_N_COMPONENTS];
@@ -90,16 +94,33 @@ class QuaternionGenericEdge : public ROAMestimation::GenericEdge<MT::_ERROR_SIZE
     Eigen::Matrix<double, MT::_ERROR_SIZE, MT::_ERROR_SIZE> _tmpCov;
     Eigen::Matrix<double, MT::_ERROR_SIZE, MT::_NOISE_SIZE> _tmpJErrNoises;
 
+    // Calculator (polymorphic to dispatch to the correct function
+    AugmentedStateCalculator *_augmentedStateCalculator;
+
     // using various stuff...
 
     USINGDIRECTIVES;
 
 public:
 
-    QuaternionGenericEdge() :
-    GenericEdge<MT::_ERROR_SIZE>(_F.getNParams()), _JxArgs3x6(3, 6),
-      _JxArgs4x6(4, 6), _JxArgs3x3(3, 3), _JxArgs4x3(4, 3), _JxArgs3x1(3, 1), _JxArgs4x1(4, 1) {
+    QuaternionGenericEdge(bool isGimbaled) :
+      GenericEdge<MT::_ERROR_SIZE>(_F.getNParams()), _isGimbaled(isGimbaled), _JxArgs3x6(3, 6),
+      _JxArgs4x6(4, 6), _JxArgs3x3(3, 3), _JxArgs4x3(4, 3), _JxArgs3x1(3, 1), _JxArgs4x1(4, 1),
+      _augmentedStateCalculator(nullptr) {
 
+        if (_isGimbaled) {
+	    _N_STANDARD_PARAMETERS += 2;
+	    if(MT::_ORDER > 1) {
+	      std::cerr << "ERROR: Instanciating a gimbaled sensor frame of order >1 is not supported\n";
+	      exit(1);
+	    }
+	    if(_F._usedComponents[DELTA_POSITION] ||
+	       _F._usedComponents[DELTA_ORIENTATION] ||
+	       _F._usedComponents[PREVIOUS_ORIENTATION]) {
+	      std::cerr << "ERROR: Instanciating a gimbaled sensor using displacement and/or previous orientation is not supported\n";
+	      exit(1);
+	    }
+	}
         // resize all(almost) that needs to be resized
         _measurement.resize(MT::_MEASUREMENT_SIZE);
         _noiseCov.resize(MT::_NOISE_SIZE, MT::_NOISE_SIZE);
@@ -131,6 +152,11 @@ public:
                 delete _JErrx[k];
             }
         }
+	// delete the calculator
+	if (_augmentedStateCalculator != nullptr) {
+	    delete _augmentedStateCalculator;
+	    _augmentedStateCalculator = nullptr;
+	}
     }
 
     void collect(GenericVertex<ROAMfunctions::SE3V> *xtm2,
@@ -155,6 +181,12 @@ public:
 
         // populate the parameter name vector (C++11)
         std::vector<std::string> to_search = {_name+"_"+"SO", _name+"_"+"qOS", "gravity"};
+
+	// gimbaled sensors use an additional <sensor_name>_qGimbal parameter
+	if (_isGimbaled) {
+	    to_search.push_back(_name+"_qGimbal");
+	    to_search.push_back(_name+"_qG0");
+	}
 
         const std::string *argNames = _F.getParamsList();
 
@@ -227,6 +259,12 @@ public:
             //*/
         }
 
+	if (_isGimbaled) {
+	    _augmentedStateCalculator = new GimbaledAugmentedStateCalculator(_params, _x, _F._usedComponents);
+        } else {
+	    _augmentedStateCalculator = new AugmentedStateCalculator(_params, _x, _F._usedComponents);
+	}
+
 #		ifdef DEBUG_BUILD
         // check that I have no duplicates in the vertex set
         for (int i = 0; i < freeVertexPosition-1; i++) {
@@ -260,20 +298,19 @@ public:
 
         handleParamTemporaries();
 
-        AugmentedStateCalculator augmentedState(_params, _x, _F._usedComponents);
         switch(MT::_ORDER)
         {
             case 0:
             {
                 const Eigen::VectorXd &x2 = static_cast<GenericVertex<ROAMfunctions::SE3V> *>(_vertices[0])->estimate();
-                augmentedState.calculate(x2);
+                _augmentedStateCalculator->calculate(x2);
                 break;
             }
             case 1:
             {
                 const Eigen::VectorXd &x2 = static_cast<GenericVertex<ROAMfunctions::SE3V> *>(_vertices[0])->estimate();
                 const Eigen::VectorXd &x1 = static_cast<GenericVertex<ROAMfunctions::SE3V> *>(_vertices[1])->estimate();
-                augmentedState.calculate(x1, x2, _Dt12);
+                _augmentedStateCalculator->calculate(x1, x2, _Dt12);
                 break;
             }
             case 2:
@@ -281,7 +318,7 @@ public:
                 const Eigen::VectorXd &x2 = static_cast<GenericVertex<ROAMfunctions::SE3V> *>(_vertices[0])->estimate();
                 const Eigen::VectorXd &x1 = static_cast<GenericVertex<ROAMfunctions::SE3V> *>(_vertices[1])->estimate();
                 const Eigen::VectorXd &x0 = static_cast<GenericVertex<ROAMfunctions::SE3V> *>(_vertices[2])->estimate();
-                augmentedState.calculate(x0, x1, x2, _Dt01, _Dt12);
+                _augmentedStateCalculator->calculate(x0, x1, x2, _Dt01, _Dt12);
                 break;
             }
         }
@@ -557,7 +594,7 @@ public:
     void computeJacobianBlock(int y, int x, Eigen::MatrixBase<Derived> &J) {
 
         bool calculated = false;
-        AugmentedStateJacobianCalculator<Derived, MT::_ORDER> jacobianBlock(_params, y, x, J);
+        AugmentedStateJacobianCalculator<Derived, MT::_ORDER> jacobianBlock(_params, y, x, J, _isGimbaled);
         switch(MT::_ORDER)
         {
             case 0:
@@ -624,4 +661,3 @@ public:
 }
 /* namespace ROAMfunctions */
 #endif /* QUATERNIONGENERICEDGE_H_ */
-

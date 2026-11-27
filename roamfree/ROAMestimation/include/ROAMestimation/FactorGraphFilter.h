@@ -159,6 +159,28 @@ class FactorGraphFilter {
     virtual bool setSensorFrame(const std::string &sensor,
         const Eigen::VectorXd &s) = 0;
 
+    /**
+     *  \brief set the transformation from body to sensor frame for a gimbaled sensor
+     *
+     * The angles compose as: q_g0 = q_{g0}^b, q_gimbal = q_g^{g0}, s[3:7] = q_s^g
+     * s[0:3] = x_{bs}^g
+     * where b is the body frame, g0 is the base of the gimbal, g is the moving part of the gimbal,
+     * and s is the sensor frame. If q_g0 and q_gimbal are the identity, this is equivalent to the
+     * non-gimbaled case.
+     *
+     * The b, g0, and g frames are assumed to have the same origin.
+     *
+     * @param sensor the name of the sensor
+     * @param s the static transfomation in the form [tx, ty, tz, qw, qx, qy, qz]
+     * @param q_gimbal the gimbal angles for every timestamp where a sensor measurement is present
+     *                 in the form tstamp -> [qw, qx, qy, qz].
+     * @param q_g0 the quaternion for the boresight between body and gimbal base
+     *
+     * @return true on success
+     */
+    virtual bool setGimbaledSensorFrame(const std::string &sensor, const Eigen::VectorXd &s,
+	const std::map<double, Eigen::VectorXd> &q_gimbal, const Eigen::VectorXd &q_g0) = 0;
+
     /*
      *  \brief allows to share frame parameters between sensors
      *

@@ -94,6 +94,9 @@ class FactorGraphFilter_Impl: public FactorGraphFilter {
 
     bool setSensorFrame(const std::string &name, const Eigen::VectorXd &s);
 
+    bool setGimbaledSensorFrame(const std::string &name, const Eigen::VectorXd &s,
+	const std::map<double, Eigen::VectorXd> &q_gimbal, const Eigen::VectorXd &q_g0);
+
     bool shareSensorFrame(const std::string &from, const std::string &to);
 
     bool shareParameter(const std::string &from, const std::string &to);
@@ -246,6 +249,7 @@ class FactorGraphFilter_Impl: public FactorGraphFilter {
         MeasTypes type;
         bool isMaster;
         bool isSequential;
+        bool isGimbaled;
 
         bool robustified; //!< sensor level edge roubstification
         double huberWidth;

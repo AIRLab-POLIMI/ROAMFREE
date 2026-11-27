@@ -257,6 +257,7 @@ bool FactorGraphFilter_Impl::addSensor(const string& name, MeasTypes type,
   s.type = type;
   s.isMaster = isMaster;
   s.isSequential = isSequential;
+  s.isGimbaled = false;
 
   s.last = NULL;
   s.secondlast = NULL;
@@ -280,6 +281,8 @@ bool FactorGraphFilter_Impl::setSensorFrame(const string& sensor,
     return false;
   }
 
+  sensor_it->second.isGimbaled = false;
+
   // TODO: extra copy, this is because of method signatures
   Eigen::VectorXd OS = s.head(3);
   Eigen::VectorXd qOS = s.tail(4);
@@ -290,21 +293,57 @@ bool FactorGraphFilter_Impl::setSensorFrame(const string& sensor,
   return true;
 }
 
+bool FactorGraphFilter_Impl::setGimbaledSensorFrame(const string& sensor,
+    const Eigen::VectorXd &s, const map<double, Eigen::VectorXd> &q_gimbal,
+    const Eigen::VectorXd &q_g0) {
+  // Retrieve the sensor descriptor
+  map<string, struct Sensor>::iterator sensor_it = _sensors.find(sensor);
+
+  if (sensor_it == _sensors.end()) {
+    cerr << "[FactorGraphFilter] Error: Sensor '" << sensor << "' undefined."
+	<< endl;
+    return false;
+  }
+
+  sensor_it->second.isGimbaled = true;
+  // TODO: extra copy, this is because of method signatures
+  Eigen::VectorXd SO = s.head(3);
+  Eigen::VectorXd qOS = s.tail(4);
+
+  addConstantParameter(Euclidean3D, sensor + "_SO", SO, true);
+  addConstantParameter(Quaternion, sensor + "_qOS", qOS, true);
+  addDiscreteTimeParameter(Quaternion, sensor + "_qGimbal", q_gimbal, true);
+  addConstantParameter(Quaternion, sensor + "_qG0", q_g0, true);
+
+  return true;
+}
+
 bool FactorGraphFilter_Impl::shareSensorFrame(const string& from,
     const string &to) {
 
 // retrieve the sensor descriptor
-  map<string, struct Sensor>::iterator sensor_it = _sensors.find(from);
+  map<string, struct Sensor>::iterator from_sensor_it = _sensors.find(from);
+  map<string, struct Sensor>::iterator to_sensor_it = _sensors.find(to);
 
-  if (sensor_it == _sensors.end()) {
+  if (from_sensor_it == _sensors.end()) {
     cerr << "[FactorGraphFilter] Error: Sensor '" << from << "' undefined."
         << endl;
     return false;
   }
 
-  const string suffixes[] = { "_SO", "_qOS"};
+  if (to_sensor_it == _sensors.end()) {
+    cerr << "[FactorGraphFilter] Error: Sensor '" << to << "' undefined."
+        << endl;
+    return false;
+  }
 
-  for (int k = 0; k < 2; k++) {
+  vector<string> suffixes = { "_SO", "_qOS"};
+  if (from_sensor_it->second.isGimbaled) {
+      suffixes.emplace_back("_qGimbal");
+      suffixes.emplace_back("_qG0");
+  }
+
+  for (int k = 0; k < suffixes.size(); k++) {
     auto toshare = _params.find(from + suffixes[k]);
 
     if (toshare == _params.end()) {
@@ -315,6 +354,8 @@ bool FactorGraphFilter_Impl::shareSensorFrame(const string& from,
 
     _params[to + suffixes[k]] = toshare->second;
   }
+
+  to_sensor_it->second.isGimbaled = from_sensor_it->second.isGimbaled;
 
   return true;
 }
@@ -1366,79 +1407,79 @@ GenericEdgeInterface *FactorGraphFilter_Impl::addMeasurement_i(
 
   switch (sensor.type) {
   case AbsolutePosition:
-    e = new QuaternionGenericEdge<AbsolutePositionM>;
+    e = new QuaternionGenericEdge<AbsolutePositionM>(sensor.isGimbaled);
     break;
   case AbsolutePose:
-    e = new QuaternionGenericEdge<AbsolutePoseM>;
+    e = new QuaternionGenericEdge<AbsolutePoseM>(sensor.isGimbaled);
     break;
   case LinearVelocity:
-    e = new QuaternionGenericEdge<LinearVelocityM>;
+    e = new QuaternionGenericEdge<LinearVelocityM>(sensor.isGimbaled);
     break;
   case AngularVelocity:
-    e = new QuaternionGenericEdge<AngularVelocityM>;
+    e = new QuaternionGenericEdge<AngularVelocityM>(sensor.isGimbaled);
     break;
   case LinearAcceleration:
-    e = new QuaternionGenericEdge<AccelerationM>;
+    e = new QuaternionGenericEdge<AccelerationM>(sensor.isGimbaled);
     break;
   case AckermannOdometer:
-    e = new QuaternionGenericEdge<AckermannM>;
+    e = new QuaternionGenericEdge<AckermannM>(sensor.isGimbaled);
     break;
   case TriskarOdometer:
-    e = new QuaternionGenericEdge<TriskarKinematicM>;
+    e = new QuaternionGenericEdge<TriskarKinematicM>(sensor.isGimbaled);
     break;
   case DifferentialDriveOdometer:
-    e = new QuaternionGenericEdge<DifferentialDriveKinematicM>;
+    e = new QuaternionGenericEdge<DifferentialDriveKinematicM>(sensor.isGimbaled);
     break;
   case GenericOdometer:
-    e = new QuaternionGenericEdge<GenericOdometerM>;
+    e = new QuaternionGenericEdge<GenericOdometerM>(sensor.isGimbaled);
     break;
   case PlaneDynamicModel:
-    e = new QuaternionGenericEdge<PlaneDynamicModelM>;
+    e = new QuaternionGenericEdge<PlaneDynamicModelM>(sensor.isGimbaled);
     break;
   case Displacement:
-    e = new QuaternionGenericEdge<DisplacementM>;
+    e = new QuaternionGenericEdge<DisplacementM>(sensor.isGimbaled);
     break;
   case IMUintegralDeltaP:
-    e = new QuaternionGenericEdge<IMUImtegralDeltaPM>;
+    e = new QuaternionGenericEdge<IMUImtegralDeltaPM>(sensor.isGimbaled);
     break;
   case IMUintegralDeltaQ:
-    e = new QuaternionGenericEdge<IMUImtegralDeltaQM>;
+    e = new QuaternionGenericEdge<IMUImtegralDeltaQM>(sensor.isGimbaled);
     break;
   case VectorField:
-    e = new QuaternionGenericEdge<VectorFieldM>;
+    e = new QuaternionGenericEdge<VectorFieldM>(sensor.isGimbaled);
     break;
   case FixedFeaturePosition:
-    e = new QuaternionGenericEdge<FixedFeaturePositionM>;
+    e = new QuaternionGenericEdge<FixedFeaturePositionM>(sensor.isGimbaled);
     break;
   case FixedFeaturePose:
-    e = new QuaternionGenericEdge<FixedFeaturePoseM>;
+    e = new QuaternionGenericEdge<FixedFeaturePoseM>(sensor.isGimbaled);
     break;
   case ImagePlaneProjection:
-    e = new QuaternionGenericEdge<ImagePlaneProjectionM>;
+    e = new QuaternionGenericEdge<ImagePlaneProjectionM>(sensor.isGimbaled);
     break;
   case ImagePushbroomProjection:
-    e = new QuaternionGenericEdge<ImagePushbroomProjectionM>;
+    e = new QuaternionGenericEdge<ImagePushbroomProjectionM>(sensor.isGimbaled);
     break;
   case ImagePushbroomProjectionLegendre:
-    e = new QuaternionGenericEdge<ImagePushbroomProjectionLegendreM>;
+    e = new QuaternionGenericEdge<ImagePushbroomProjectionLegendreM>(sensor.isGimbaled);
     break;
   case FramedHomogeneousPoint:
-    e = new QuaternionGenericEdge<FramedHomogeneousPointM>;
+    e = new QuaternionGenericEdge<FramedHomogeneousPointM>(sensor.isGimbaled);
     break;
   case QuadDynamicModel:
-      e = new QuaternionGenericEdge<QuadDynamicModelM>;
+      e = new QuaternionGenericEdge<QuadDynamicModelM>(sensor.isGimbaled);
       break;
   case PoseDerivative:
-      e = new QuaternionGenericEdge<PoseDerivativeM>;
+      e = new QuaternionGenericEdge<PoseDerivativeM>(sensor.isGimbaled);
       break;
   case LiDARTieFeatures:
-      e =  new QuaternionGenericEdge<LiDARTieFeaturesM>;
+      e =  new QuaternionGenericEdge<LiDARTieFeaturesM>(sensor.isGimbaled);
       break;
   case LiDAR2ImgTieFeatures:
-      e =  new QuaternionGenericEdge<LiDAR2ImageProjectionTieFeatureM>;
+      e =  new QuaternionGenericEdge<LiDAR2ImageProjectionTieFeatureM>(sensor.isGimbaled);
       break;
   case AbsoluteVelocity:
-      e = new QuaternionGenericEdge<AbsoluteVelocityM>;
+      e = new QuaternionGenericEdge<AbsoluteVelocityM>(sensor.isGimbaled);
       break;
   default:
     cerr << "[FactorGraphFilter] Error: unknown measurement type" << endl;
