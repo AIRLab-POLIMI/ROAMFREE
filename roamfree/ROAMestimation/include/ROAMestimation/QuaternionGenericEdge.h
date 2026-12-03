@@ -120,12 +120,7 @@ public:
             isNotTheIdentity[k] = true;
         }
 
-#ifdef DEBUG_BUILD
-        // in debug build we want to have nice logs with zeros in non-used variables
-        // e.g. if the error function does not reference the acceleration components of _x
-        // these will not be initialized and could contain the famous x.xxxe300 nice doubles..
         _x.setZero();
-#endif
 
     }
 
