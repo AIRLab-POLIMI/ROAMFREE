@@ -135,7 +135,7 @@ public:
 
 	}
 
-private:
+protected:
 	//Augmented state
 	Eigen::VectorXd& _x;
 	const bool* _usedComponents;

@@ -22,8 +22,8 @@ template<typename Derived, int ORDER>
 class AugmentedStateJacobianCalculator: public GenericCalculator {
   public:
     AugmentedStateJacobianCalculator(std::vector<ParameterTemporaries>& params,
-        int y, int x, Eigen::MatrixBase<Derived> &J) :
-        GenericCalculator(params), x(x), y(y), J(J) {
+				     int y, int x, Eigen::MatrixBase<Derived> &J, bool isGimbaled) :
+      GenericCalculator(params), x(x), y(y), J(J), _isGimbaled(isGimbaled) {
       // J is sparse! We clear the non zero entries without freeing the memory
       J.setZero();
     }
@@ -42,16 +42,27 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
 
     bool calculate(const Eigen::VectorXd& x2) {
 
+      const Eigen::VectorXd &qgimbal(_params[3].value);
+      const Eigen::VectorXd &qg0(_params[4].value);
+
       if (x == 0) //TODO non si può mettere nell'altro switch?
           { // with respect to x(t)
         switch (y) {
         case POSITION: {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugPOSEX2.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugPOSEX2.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugPOSEX2.cppready"
+	  }
           return true;
         }
         case ORIENTATION: {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugQX2.cppready"
-          return true;
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugQX2.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugQX2.cppready"
+	  }
+	  return true;
         }
         }
       }
@@ -60,36 +71,71 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
       case POSITION: {
         switch (x) {
         case (ORDER + 1): {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugPOSESO.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugPOSESO.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugPOSESO.cppready"
+	  }
           return true;
         }
         case (ORDER + 2): {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugPOSEqOS.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugPOSEqOS.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugPOSEqOS.cppready"
+	  }
           return true;
         }
         case (ORDER + 3): { // wrt gravity
           // do nothing
           return true;
         }
+	case (ORDER + 4): { // wrt qGimbal
+	  assert(_isGimabled);
+#         include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugPOSEqGimbal.cppready"
+	  return true;
+	}
+	case (ORDER + 5): { // wrt qG0
+	  assert(_isGimbaled);
+#         include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugPOSEqG0.cppready"
+	  return true;
         }
-
+        }
         break;
       }
       case ORIENTATION: {
         switch (x) {
         case (ORDER + 1): {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugQSO.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugQSO.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugQSO.cppready"
+	  }
           return true;
         }
         case (ORDER + 2): {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugQqOS.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugQqOS.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugQqOS.cppready"
+	  }
           return true;
         }
         case (ORDER + 3): { // wrt gravity
           // do nothing
           return true;
         }
+	case (ORDER + 4): { // wrt qGimbal
+	  assert(_isGimabled);
+#         include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugQqGimbal.cppready"
+	  return true;
+	}
+	case (ORDER + 5): { // wrt qG0
+	  assert(_isGimbaled);
+#         include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugQqG0.cppready"
+	  return true;
         }
+	}
 
         break;
       }
@@ -103,31 +149,41 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
       if (calculate(x2))
         return true;
 
+      const Eigen::VectorXd &qgimbal(_params[3].value);
+      const Eigen::VectorXd &qg0(_params[4].value);
+
       if (x == 0) //TODO idem come sopra...
           { // with respect to x(t)
+	assert(ORDER > 0);
         switch (y) {
         case LINEARVELOCITY: {
-          assert(ORDER > 0);
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugVX2.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugVX2.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugVX2.cppready"
+	  }
           return true;
         }
         case ANGULARVELOCITY: {
-          assert(ORDER > 0);
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugWX2.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugWX2.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugWX2.cppready"
+	  }
           return true;
         }
         case DELTA_POSITION: {
-          assert(ORDER > 0);
+	  assert(!_isGimbaled);
 #         include "generated/BackwardAugmentedStateEstimator_v7_JAugDispX2.cppready"
           return true;
         }
         case DELTA_ORIENTATION: {
-          assert(ORDER > 0);
+	  assert(!_isGimbaled);
 #         include "generated/BackwardAugmentedStateEstimator_v7_JAugDispQX2.cppready"
           return true;
         }
         case PREVIOUS_ORIENTATION: {
-          assert(ORDER > 0);
+	  assert(!_isGimbaled);
 #         include "generated/BackwardAugmentedStateEstimator_v7_JAugQprevX2.cppready"
           return true;
         }
@@ -139,30 +195,49 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
           { // with respect to x(t-1)
         switch (y) {
         case POSITION: {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugPOSEX1.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugPOSEX1.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugPOSEX1.cppready"
+	  }
           return true;
         }
         case ORIENTATION: {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugQX1.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugQX1.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugQX1.cppready"
+	  }
           return true;
         }
         case LINEARVELOCITY: {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugVX1.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugVX1.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugVX1.cppready"
+	  }
           return true;
         }
         case ANGULARVELOCITY: {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugWX1.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugWX1.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugWX1.cppready"
+	  }
           return true;
         }
         case DELTA_POSITION: {
+	  assert(!_isGimbaled);
 #         include "generated/BackwardAugmentedStateEstimator_v7_JAugDispX1.cppready"
           return true;
         }
         case DELTA_ORIENTATION: {
+	  assert(!_isGimbaled);
 #         include "generated/BackwardAugmentedStateEstimator_v7_JAugDispQX1.cppready"
           return true;
         }
         case PREVIOUS_ORIENTATION: {
+	  assert(!_isGimbaled);
 #         include "generated/BackwardAugmentedStateEstimator_v7_JAugQprevX1.cppready"
           return true;
         }
@@ -174,16 +249,34 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
       case LINEARVELOCITY: {
         switch (x) {
         case (ORDER + 1): {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugVSO.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugVSO.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugVSO.cppready"
+	  }
           return true;
         }
         case (ORDER + 2): {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugVqOS.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugVqOS.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugVqOS.cppready"
+	  }
           return true;
         }
         case (ORDER + 3): { // wrt gravity
           // do nothing
           return true;
+        }
+	case (ORDER + 4): { // wrt qGimbal
+	  assert(_isGimabled);
+#         include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugVqGimbal.cppready"
+	  return true;
+	}
+	case (ORDER + 5): { // wrt qG0
+	  assert(_isGimbaled);
+#         include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugVqG0.cppready"
+	  return true;
         }
         }
 
@@ -192,22 +285,41 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
       case ANGULARVELOCITY: {
         switch (x) {
         case (ORDER + 1): {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugWSO.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugWSO.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugWSO.cppready"
+	  }
           return true;
         }
         case (ORDER + 2): {
-#         include "generated/BackwardAugmentedStateEstimator_v7_JAugWqOS.cppready"
+	  if (_isGimbaled) {
+#           include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugWqOS.cppready"
+	  } else {
+#           include "generated/BackwardAugmentedStateEstimator_v7_JAugWqOS.cppready"
+	  }
           return true;
         }
         case (ORDER + 3): { // wrt gravity
           // do nothing
           return true;
         }
+	case (ORDER + 4): { // wrt qGimbal
+	  assert(_isGimabled);
+#         include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugWqGimbal.cppready"
+	  return true;
+	}
+	case (ORDER + 5): { // wrt qG0
+	  assert(_isGimbaled);
+#         include "generated/BackwardGimbaledAugmentedStateEstimator_v7_JAugWqG0.cppready"
+	  return true;
+        }
         }
 
         break;
       }
       case DELTA_POSITION: {
+	assert(!_isGimbaled);
         switch (x) {
         case (ORDER + 1): {
 #         include "generated/BackwardAugmentedStateEstimator_v7_JAugDispSO.cppready"
@@ -226,6 +338,7 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
         break;
       }
       case DELTA_ORIENTATION: {
+	assert(!_isGimbaled);
         switch (x) {
         case (ORDER + 1): {
 #         include "generated/BackwardAugmentedStateEstimator_v7_JAugDispQSO.cppready"
@@ -244,6 +357,7 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
         break;
       }
       case PREVIOUS_ORIENTATION: {
+	assert(!_isGimbaled);
         assert(ORDER > 0);
         switch (x) {
         case (ORDER + 1): {
@@ -270,6 +384,7 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
 
     bool calculate(const Eigen::VectorXd& x0, const Eigen::VectorXd& x1,
         const Eigen::VectorXd& x2, const double &Dt01, const double& Dt12) {
+      assert(!_isGimbaled); // Gimbaled sensors of order >1 are not supported (yet)
       if (calculate(x1, x2, Dt12))
         return true;
 
@@ -514,6 +629,7 @@ class AugmentedStateJacobianCalculator: public GenericCalculator {
     int x;
     int y;
     Eigen::MatrixBase<Derived>& J;
+    bool _isGimbaled;
 
 };
 

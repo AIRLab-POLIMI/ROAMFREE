@@ -21,6 +21,7 @@
 
 #include <string>
 #include <vector>
+#include <boost/function.hpp>
 #include <boost/shared_ptr.hpp>
 
 #include <Eigen/Dense>
@@ -47,7 +48,7 @@ class FactorGraphFilter {
     virtual void setSolverMethod(SolverMethod method) = 0;
 
     /**
-     *  \brief Set the threshold for early stopping estimation if chi2 does not improve more than 
+     *  \brief Set the threshold for early stopping estimation if chi2 does not improve more than
      */
     virtual void setChi2Threshold(double threshold) = 0;
 
@@ -147,7 +148,7 @@ class FactorGraphFilter {
     virtual bool addSensor(const std::string &name, MeasTypes type,
         bool isMaster, bool isSequential) = 0;
 
-    /*
+    /**
      *  \brief set the transofrmation from robot to sensor frame
      *
      * @param sensor the name of the sensor
@@ -157,6 +158,28 @@ class FactorGraphFilter {
      */
     virtual bool setSensorFrame(const std::string &sensor,
         const Eigen::VectorXd &s) = 0;
+
+    /**
+     *  \brief set the transformation from body to sensor frame for a gimbaled sensor
+     *
+     * The angles compose as: q_g0 = q_{g0}^b, q_gimbal = q_g^{g0}, s[3:7] = q_s^g
+     * s[0:3] = x_{bs}^g
+     * where b is the body frame, g0 is the base of the gimbal, g is the moving part of the gimbal,
+     * and s is the sensor frame. If q_g0 and q_gimbal are the identity, this is equivalent to the
+     * non-gimbaled case.
+     *
+     * The b, g0, and g frames are assumed to have the same origin.
+     *
+     * @param sensor the name of the sensor
+     * @param s the static transfomation in the form [tx, ty, tz, qw, qx, qy, qz]
+     * @param q_gimbal the gimbal angles for every timestamp where a sensor measurement is present
+     *                 in the form tstamp -> [qw, qx, qy, qz].
+     * @param q_g0 the quaternion for the boresight between body and gimbal base
+     *
+     * @return true on success
+     */
+    virtual bool setGimbaledSensorFrame(const std::string &sensor, const Eigen::VectorXd &s,
+	const std::map<double, Eigen::VectorXd> &q_gimbal, const Eigen::VectorXd &q_g0) = 0;
 
     /*
      *  \brief allows to share frame parameters between sensors
@@ -259,6 +282,23 @@ class FactorGraphFilter {
         bool isFixed, double spacing) = 0;
     virtual ParameterWrapper_Ptr addLinearlyInterpolatedParameter(
         const std::string &name, double x0, bool isFixed, double spacing) = 0;
+
+
+    /**
+     *  \brief add a discrete-time parameter
+     *  This adds a parameter to be used by some sensor error function.
+     *
+     *  Its value is only defined at times where an initial estimate is defined, and trying to
+     *  access it at another time will crash the program.
+     *
+     *  @param type the type of parameter
+     *  @param name the name of this parameter. It is it unique reference. It *has* to be <sensor-name>_<param-name> as specified in the sensor error function.
+     *  @param x0 initial guess at every time where the parameter is defined (tstamp -> value)
+     *  @param isFixed specifies if the parameter is fixed to its initial guess or if it has to be estimatd.
+     */
+    virtual ParameterWrapper_Ptr addDiscreteTimeParameter(
+        ParameterTypes type, const std::string &name, const std::map<double, Eigen::VectorXd> &x0,
+	bool isFixed) = 0;
 
     /**
      *
@@ -407,6 +447,35 @@ class FactorGraphFilter {
      */
     virtual bool forgetOldNodes(double l) = 0;
 
+    /**
+     * \brief Set the trajectory estimate
+     *
+     * This overload takes a function returning the pose estimate for every timestep
+     *
+     * @param trajectory a function returning the pose estimate for every timestep;
+     */
+    virtual void setTrajectoryEstimate(boost::function<Eigen::VectorXd (double, const Eigen::VectorXd*)> trajectoryFunc) = 0;
+
+    /**
+     * \brief Set the trajectory estimate
+     *
+     * This overload takes a map from timestamps to pose estimates. This will be interpolated if a pose is not provided
+     * closer than 1e-6 second from the required timestamp
+     *
+     * @param trajectory a function returning the pose estimate for every timestep;
+     * @return success
+     */
+    virtual bool setTrajectoryEstimate(std::map<double, Eigen::VectorXd>) = 0;
+
+    /**
+     * \brief Fix or unfix all poses
+     *
+     * All poses in the graph will be fixed or unfixed. Note that this does not affect
+     * subsequent poses (they will be unfixed by default).
+     *
+     * @param fixed whether to fix or unfix the poses
+     */
+    virtual void setAllPosesFixed(bool fixed) = 0;
     /* --------------------------- PRIOR CONTROL METHODS ------------------------------ */
 
     /**
@@ -465,7 +534,7 @@ class FactorGraphFilter {
      */
     virtual PoseVertexWrapper_Ptr getNearestPoseByTimestamp(double t,
         bool onlyBefore = false) = 0;
-    
+
     /**
      * \brief returns the two pose whose timestamp is nearer with respect to t
      *
@@ -529,8 +598,9 @@ class FactorGraphFilter {
      * according to their 'fixed' property
      *
      * @param nIterations the number of Gauss-Newton/Levenberg-Marquardt iteration to perform.
+     * @param includeFixedPoses whether to include edges from fixed poses (e.g. to estimate auxilliary parameters)
      */
-    virtual bool estimate(int nIterations) = 0;
+    virtual bool estimate(int nIterations, bool includeFixedPoses=false) = 0;
 
     /**
      *  \brief runs the estimations considering the markov blanket of the provided pose vector
@@ -542,13 +612,13 @@ class FactorGraphFilter {
      * @param nIterations the number of Gauss-Newton/Levenberg-Marquardt iteration to perform.
      */
     virtual bool estimate(PoseVertexWrapperVector poses, int nIterations) = 0;
-    
+
     /**
      *  \brief compytes the cross correlation covariances between the parameters
      */
-    
+
     virtual void computeCrossCovariances() = 0;
-    
+
     virtual ~FactorGraphFilter() {
     }
 };

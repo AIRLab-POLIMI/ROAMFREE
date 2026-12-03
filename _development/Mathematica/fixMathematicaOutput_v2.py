@@ -71,23 +71,23 @@ def names(i):
 	return 'tmp{0}'.format(tmps[i.group(1)])
 
 def fixMathFunctions(l):
-	l = re.sub('Power\(E', 'std::pow(M_E', l)
-	l = re.sub('Power\(', 'std::pow(', l)		
-	l = re.sub('Abs\(', 'std::fabs(', l)		
-	l = re.sub('ArcCos\(', 'std::acos(', l)
-	l = re.sub('ArcSin\(', 'std::asin(', l)
-	l = re.sub('ArcTan\(', 'std::atan2(', l)
-	l = re.sub('Tan\(', 'std::tan(', l)
-	l = re.sub('Sqrt\(', 'std::sqrt(', l)
-	l = re.sub('Sin\(', 'std::sin(', l)
-	l = re.sub('Cos\(', 'std::cos(', l)
-	l = re.sub('Sec\(', '1.0/std::cos(', l)
-	l = re.sub('Cot\(', '1.0/std::tan(', l)
-	l = re.sub('Csc\(', '1.0/std::sin(', l)  
+	l = re.sub(r'Power\(E', 'std::pow(M_E', l)
+	l = re.sub(r'Power\(', 'std::pow(', l)		
+	l = re.sub(r'Abs\(', 'std::fabs(', l)		
+	l = re.sub(r'ArcCos\(', 'std::acos(', l)
+	l = re.sub(r'ArcSin\(', 'std::asin(', l)
+	l = re.sub(r'ArcTan\(', 'std::atan2(', l)
+	l = re.sub(r'Tan\(', 'std::tan(', l)
+	l = re.sub(r'Sqrt\(', 'std::sqrt(', l)
+	l = re.sub(r'Sin\(', 'std::sin(', l)
+	l = re.sub(r'Cos\(', 'std::cos(', l)
+	l = re.sub(r'Sec\(', '1.0/std::cos(', l)
+	l = re.sub(r'Cot\(', '1.0/std::tan(', l)
+	l = re.sub(r'Csc\(', '1.0/std::sin(', l)  
 	
 	#fresnel integrals (!!!)
-	l = re.sub('FresnelC\(', 'ROAMmath::fresnel_c(', l)  
-	l = re.sub('FresnelS\(', 'ROAMmath::fresnel_s(', l)  
+	l = re.sub(r'FresnelC\(', 'ROAMmath::fresnel_c(', l)  
+	l = re.sub(r'FresnelS\(', 'ROAMmath::fresnel_s(', l)  
 	
 	#pi
 	l = re.sub('Pi', 'M_PI', l)  
@@ -235,7 +235,7 @@ expression = parseList(tmp1[p+5:ep])
 # find temporaries
 
 #ret = re.findall('Compile_\$\$(\d+)',temporaries) //vecchia versione di mathematica
-ret = re.findall('Compile_\$(\d+)',temporaries)
+ret = re.findall(r'Compile_\$(\d+)',temporaries)
 
 # create dictionary for temporary variables
 
@@ -269,11 +269,11 @@ else:
 
 # replace temporaries names
 
-C = re.sub('Compile_\$(\d+)', names, C)
+C = re.sub(r'Compile_\$(\d+)', names, C)
 
 # replace indices with indices + _OFF
 
-C = re.sub('([a-zA-Z_][a-zA-Z0-9_]*)\(([0-9]+)(,\s*([0-9])+)*\)', arrays, C)
+C = re.sub(r'([a-zA-Z_][a-zA-Z0-9_]*)\(([0-9]+)(,\s*([0-9])+)*\)', arrays, C)
 
 # fix stupid mathematica function names
 
@@ -287,7 +287,7 @@ C = re.sub('[ ]+', ' ', C)
 
 if sys.argv[3]=='1':
 	C = re.sub('double ', '', C)
-	C = re.sub('\+_OFF', '', C)
+	C = re.sub(r'\+_OFF', '', C)
 	C = re.sub('std::', '', C)
 
 	# and we want pow(a,b) substituted with (a)^(b)
@@ -295,7 +295,7 @@ if sys.argv[3]=='1':
 	
 if sys.argv[4]=='1':
 	# we are working with sparse assignments, strip away everything which is = 0;	
-	C = re.sub('[^\n]+ = 0;\s*','',C)
+	C = re.sub('[^\n]+ = 0;\\s*','',C)
 	
 
 print (C)

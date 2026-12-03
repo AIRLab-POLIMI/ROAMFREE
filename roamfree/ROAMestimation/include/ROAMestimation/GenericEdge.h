@@ -71,7 +71,8 @@ class GenericEdge: public g2o::BaseMultiEdge<D, Eigen::VectorXd>,
 
   protected:
 
-    const static int _N_STANDARD_PARAMETERS = 3; /**< these are S(O), qOS, gravity */
+    int _N_STANDARD_PARAMETERS = 3; /**< these are SO, qOS, gravity, it will become 5 if the
+				     sensor is gimbaled.*/
 
     std::string _name; /**< the name of the sensor this edge refers to */
 
