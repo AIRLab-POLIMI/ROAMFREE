@@ -631,6 +631,7 @@ MeasurementEdgeWrapper_Ptr FactorGraphFilter_Impl::addPriorOnTimeVaryingParamete
   s << name << "(" << fixed << t << ")_prior";
 
   priorif->setCategory(s.str());
+  priorif->setTimestamp(t);
 
   _optimizer->addEdge(edge);
 
